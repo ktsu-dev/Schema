@@ -1,7 +1,6 @@
-## v1.40.1-pre.4 (prerelease)
+## v1.40.1 (patch)
 
-Changes since v1.40.1-pre.3:
+Changes since v1.40.0:
 
-- Bump TestableIO.System.IO.Abstractions.TestingHelpers from 23.1.0 to 23.1.1 (dependabot[bot])
-- Bump the microsoft group with 2 updates (dependabot[bot])
+- Pin System.Text.Json to 10.0.16 and enable transitive pinning (#402) (matt-edmondson)
 
