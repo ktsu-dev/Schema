@@ -1,3 +1,9 @@
+## v1.40.3-pre.1 (prerelease)
+
+Changes since v1.40.2:
+
+- Bump the ktsu group with 14 updates (dependabot[bot])
+
 ## v1.40.2 (patch)
 
 Changes since v1.40.1:
@@ -932,11 +938,18 @@ Changes since v1.0.0:
 - Add schema editor prototype (matt-edmondson)
 - Dont serialize the readonly collection wrappers (matt-edmondson)
 
-## v1.0.0
-
-Changes since v1.0.0-pre.15:
+## v1.0.0 (major)
 
 - csharp_style_var_when_type_is_apparent = true:error (matt-edmondson)
+- Change .editorconfig end_of_line from lf to crlf (matt-edmondson)
+- Delete Schema/SchemaLib.csproj (matt-edmondson)
+- epic strict editorconfig (matt-edmondson)
+- Code style (matt-edmondson)
+- Whitespace (matt-edmondson)
+- Whitespace (matt-edmondson)
+- Refactor Schema class access modifiers and add extensions (matt-edmondson)
+- Whitespace (matt-edmondson)
+- Initial commit (matt-edmondson)
 
 ## v1.0.0-pre.15 (prerelease)
 
