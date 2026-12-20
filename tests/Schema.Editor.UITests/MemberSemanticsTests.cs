@@ -166,6 +166,39 @@ public sealed class MemberSemanticsTests
 		Assert.AreEqual(4.0, speed.Range?.Maximum);
 	}
 
+	/// <summary>
+	/// JSON has no number for NaN or an infinity, and 1e400 parses as one, so typing any of them
+	/// would leave a schema that cannot be saved. They are discarded like any other non-number.
+	/// </summary>
+	/// <param name="text">What the user typed.</param>
+	[TestMethod]
+	[DataRow("NaN")]
+	[DataRow("Infinity")]
+	[DataRow("-Infinity")]
+	[DataRow("1e400")]
+	public void ANonFiniteNumberLeavesTheBoundsDefaultAndStepAlone(string text)
+	{
+		OpenSemantics();
+		harness.Click("memberSpeed/Bounded");
+		harness.Commit("memberSpeed/field/RangeMinimum", "1");
+		harness.Commit("memberSpeed/field/RangeMaximum", "4");
+		harness.Click("memberSpeed/DefaultKind");
+		harness.Click("default-kind-option/Number");
+		harness.Commit("memberSpeed/field/DefaultNumber", "2");
+		harness.Click("memberSpeed/Encoded");
+		harness.Commit("memberSpeed/field/Quantise", "0.5");
+
+		harness.Commit("memberSpeed/field/RangeMinimum", text);
+		harness.Commit("memberSpeed/field/RangeMaximum", text);
+		harness.Commit("memberSpeed/field/DefaultNumber", text);
+		harness.Commit("memberSpeed/field/Quantise", text);
+
+		Assert.AreEqual(1.0, speed.Range?.Minimum);
+		Assert.AreEqual(4.0, speed.Range?.Maximum);
+		Assert.AreEqual(2.0, ((NumberDefault)speed.DefaultValue!).Value);
+		Assert.AreEqual(0.5, speed.Network?.Quantise);
+	}
+
 	[TestMethod]
 	public void ARangeCanBeMadeToWrap()
 	{
