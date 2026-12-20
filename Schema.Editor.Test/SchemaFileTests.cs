@@ -135,6 +135,27 @@ public sealed class SchemaFileTests
 	}
 
 	/// <summary>
+	/// A schema holding a number JSON cannot hold makes the serializer throw
+	/// <see cref="ArgumentException"/>. It used to escape the save, skipping the save-failed popup.
+	/// </summary>
+	[TestMethod]
+	public void ANonFiniteNumberFailsTheSaveAndSaysWhy()
+	{
+		AbsoluteFilePath path = ScratchFile("infinite.schema.json");
+		Schema schema = new();
+		SchemaMember speed = schema.AddClass("Body".As<ClassName>())!.AddMember("Speed".As<MemberName>())!;
+		speed.SetType(new Models.Types.Double());
+		speed.DefaultValue = new Models.Metadata.NumberDefault { Value = double.PositiveInfinity };
+
+		bool saved = SchemaFile.TrySave(schema, path, out string? failure);
+
+		Assert.IsFalse(saved);
+		Assert.IsFalse(string.IsNullOrEmpty(failure));
+		Assert.IsFalse(File.Exists(path));
+		Assert.HasCount(0, Directory.GetFiles(scratchDirectory));
+	}
+
+	/// <summary>
 	/// A save that succeeds reports no reason, so a caller can show one whenever there is one.
 	/// </summary>
 	[TestMethod]

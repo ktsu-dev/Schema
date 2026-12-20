@@ -152,6 +152,13 @@ internal static class SchemaFile
 			// without this it escaped the save and took the editor down with the unsaved work.
 			failure = ex.Message;
 		}
+		catch (ArgumentException ex)
+		{
+			// The serializer refuses a number JSON cannot hold, such as NaN or an infinity in a
+			// default or range. Validation reports those, but a save must still fail through the
+			// save-failed path rather than escape and take the unsaved work with it.
+			failure = ex.Message;
+		}
 
 		return false;
 	}

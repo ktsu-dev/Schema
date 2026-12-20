@@ -229,7 +229,8 @@ public class MemberMetadataTests
 	}
 
 	/// <summary>
-	/// An infinity is not a whole number, and cannot be narrowed to one.
+	/// An infinity cannot be narrowed to a whole number, and before that it cannot be written to a
+	/// schema file at all, which is what it is reported as (#379).
 	/// </summary>
 	[TestMethod]
 	public void AnInfiniteDefaultOnAnIntegralMemberIsAnError()
@@ -237,7 +238,7 @@ public class MemberMetadataTests
 		SchemaMember member = MemberWith(new SchemaTypes.Int(), out Schema schema);
 		member.DefaultValue = new NumberDefault { Value = double.PositiveInfinity };
 
-		AssertMentions(Errors(schema), "not a whole number");
+		AssertMentions(Errors(schema), "not a finite number");
 	}
 
 	[TestMethod]

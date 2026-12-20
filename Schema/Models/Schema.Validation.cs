@@ -477,6 +477,13 @@ public partial class Schema
 		// what the member holds is a fact about the declared type, not about the number under it.
 		ValidateQuantityUnit(issues, carrier, type, path, element);
 
+		// Before anything that compares these numbers: a NaN bound would otherwise be reported as a
+		// backwards range, and an infinite default as outside it - wrong messages for one mistake.
+		if (ReportNonFiniteNumbers(issues, carrier, path, element))
+		{
+			return;
+		}
+
 		BaseType represented = Represented(type);
 
 		// A chain that never reached anything real - a name that does not resolve, or a cycle -
@@ -493,6 +500,46 @@ public partial class Schema
 		ValidateMemberDefault(issues, carrier, represented, path, element, kind);
 		ValidateMemberInterpolation(issues, carrier, represented, path, element);
 		ValidateMemberNetwork(issues, carrier, represented, path, element);
+	}
+
+	/// <summary>
+	/// Reports a default, range bound or quantisation step that is NaN or an infinity.
+	/// </summary>
+	/// <remarks>
+	/// JSON has no number for any of them, so a schema holding one cannot be saved: the serializer
+	/// throws rather than write it. The editor's number fields used to accept <c>NaN</c>,
+	/// <c>Infinity</c> and <c>1e400</c>, and a schema built in code can hold them too, so they are
+	/// refused here before a save or a generator - which embeds the serialized schema - finds out.
+	/// </remarks>
+	/// <returns>True when any value was reported.</returns>
+	private static bool ReportNonFiniteNumbers(Collection<SchemaValidationIssue> issues, ISchemaMetadataCarrier carrier, string path, ISchemaElement element)
+	{
+		int before = issues.Count;
+
+		if (carrier.DefaultValue is NumberDefault number && !double.IsFinite(number.Value))
+		{
+			Report(issues, path, element, $"The default {Number(number.Value)} is not a finite number, and a schema file cannot hold it.");
+		}
+
+		if (carrier.Range is { } range)
+		{
+			if (!double.IsFinite(range.Minimum))
+			{
+				Report(issues, path, element, $"The range minimum {Number(range.Minimum)} is not a finite number, and a schema file cannot hold it.");
+			}
+
+			if (!double.IsFinite(range.Maximum))
+			{
+				Report(issues, path, element, $"The range maximum {Number(range.Maximum)} is not a finite number, and a schema file cannot hold it.");
+			}
+		}
+
+		if (carrier.Network is { } network && !double.IsFinite(network.Quantise))
+		{
+			Report(issues, path, element, $"The quantisation step {Number(network.Quantise)} is not a finite number, and a schema file cannot hold it.");
+		}
+
+		return issues.Count > before;
 	}
 
 	/// <summary>

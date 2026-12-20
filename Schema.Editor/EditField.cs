@@ -89,7 +89,10 @@ internal static class EditField
 
 		// An unparsable value is discarded rather than reported: the field has already been
 		// deactivated, so the next frame redraws it from the model and the nonsense disappears.
-		if (!double.TryParse(edited, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+		// NaN, Infinity and anything past double's range (1e400 parses as Infinity) are discarded
+		// the same way, since JSON has no number for them and the schema could not be saved.
+		if (!double.TryParse(edited, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) ||
+			!double.IsFinite(parsed))
 		{
 			return false;
 		}
