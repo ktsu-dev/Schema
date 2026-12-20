@@ -49,6 +49,7 @@ public partial class Schema
 		ReportDuplicates(issues, CodeGeneratorsInternal.Select(g => g.Name.ToString()), "code generator");
 		ReportNamesDifferingOnlyInCase(issues);
 		ReportNamesSharedAcrossKinds(issues);
+		SchemaCodeGenerator.ReportSharedManifests(issues, CodeGeneratorsInternal);
 	}
 
 	/// <summary>

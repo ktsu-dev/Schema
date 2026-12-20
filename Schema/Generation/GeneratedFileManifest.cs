@@ -37,6 +37,28 @@ internal static class GeneratedFileManifest
 	}
 
 	/// <summary>
+	/// Gets a key that is equal for two code generators whenever their manifests could be one file
+	/// on some operating system.
+	/// </summary>
+	/// <remarks>
+	/// <see cref="FileNameFor"/> folds every character the current file system refuses into <c>_</c>,
+	/// so <c>Out/Gen</c> and <c>Out_Gen</c> share a manifest everywhere, and <c>Game:Client</c> and
+	/// <c>Game_Client</c> share one on Windows. Windows and macOS also ignore case, so <c>Client</c>
+	/// and <c>client</c> share one there. A schema is written on one machine and generated on
+	/// another, so the key folds the characters any of them refuses, and is compared ignoring case.
+	/// </remarks>
+	/// <param name="generatorName">The code generator's name.</param>
+	/// <returns>The key, to be compared with <see cref="StringComparer.OrdinalIgnoreCase"/>.</returns>
+	internal static string CollisionKeyFor(string generatorName) =>
+		new([.. generatorName.Select(c => c < ' ' || PortablyInvalidFileNameChars.Contains(c) ? '_' : c)]);
+
+	/// <summary>
+	/// The printable characters Windows refuses in a file name, which include the only ones Linux
+	/// and macOS refuse.
+	/// </summary>
+	private const string PortablyInvalidFileNameChars = "\"<>|:*?\\/";
+
+	/// <summary>
 	/// Reads the files an earlier run recorded writing.
 	/// </summary>
 	/// <param name="manifestPath">Where the manifest is.</param>
