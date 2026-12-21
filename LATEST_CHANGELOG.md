@@ -1,7 +1,6 @@
-## v1.40.3 (patch)
+## v1.40.4-pre.1 (prerelease)
 
-Changes since v1.40.2:
+Changes since v1.40.3:
 
-- Refuse NaN and infinite defaults, bounds and steps [patch] (Claude)
-- Refuse code generators that would share a manifest file [patch] (Claude)
+- Bump the ktsu group with 30 updates (dependabot[bot])
 
