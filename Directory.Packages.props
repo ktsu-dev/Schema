@@ -6,7 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Hexa.NET.ImGui" Version="2.2.9" />
-    <PackageVersion Include="ktsu.Coder" Version="3.20.3" />
+    <PackageVersion Include="ktsu.Coder" Version="3.20.4" />
     <PackageVersion Include="ktsu.CodeBlocker" Version="2.4.5" />
     <PackageVersion Include="ktsu.DeepClone" Version="2.8.3" />
     <PackageVersion Include="ktsu.Extensions" Version="1.10.3" />
