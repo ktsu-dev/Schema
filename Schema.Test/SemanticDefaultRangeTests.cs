@@ -171,7 +171,7 @@ public class SemanticDefaultRangeTests
 
 			Collection<SchemaValidationIssue> errors = Errors(schema);
 
-			Assert.HasCount(0, errors, $"{type.DisplayName}: {Describe(errors)}");
+			Assert.IsEmpty(errors, $"{type.DisplayName}: {Describe(errors)}");
 			AssertDataAgreesWithTheSchema(schema, thing, type, 50);
 		}
 	}
@@ -189,7 +189,7 @@ public class SemanticDefaultRangeTests
 
 		Collection<SchemaValidationIssue> errors = Errors(schema);
 
-		Assert.HasCount(0, errors, Describe(errors));
+		Assert.IsEmpty(errors, Describe(errors));
 		AssertDataAgreesWithTheSchema(schema, thing, SemanticNamed("Angle"), 7);
 	}
 }

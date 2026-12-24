@@ -675,7 +675,8 @@ public partial class Schema
 				return;
 
 			case NumberDefault number:
-				ValidateNumberDefault(issues, carrier, number, type, bounding, path, element, kind);
+				ValidateNumberDefault(issues, carrier, number, type, path, element, kind);
+				ValidateNumberDefaultAgainstSemanticRanges(issues, number, type, bounding, path, element);
 				return;
 
 			case BooleanDefault:
@@ -698,9 +699,9 @@ public partial class Schema
 
 	/// <summary>
 	/// A numeric default has to fit the member's type, or each component of its vector, and lie
-	/// inside its range and the range of each semantic type that bounds it.
+	/// inside its range.
 	/// </summary>
-	private static void ValidateNumberDefault(Collection<SchemaValidationIssue> issues, ISchemaMetadataCarrier carrier, NumberDefault number, BaseType type, IReadOnlyList<SchemaSemanticType> bounding, string path, ISchemaElement element, string kind)
+	private static void ValidateNumberDefault(Collection<SchemaValidationIssue> issues, ISchemaMetadataCarrier carrier, NumberDefault number, BaseType type, string path, ISchemaElement element, string kind)
 	{
 		if (!type.IsNumeric && !IsVector(type))
 		{
@@ -755,15 +756,30 @@ public partial class Schema
 		{
 			Report(issues, path, element, $"The default {Number(number.Value)} is outside the member's own range {range}.");
 		}
+	}
 
-		// The same reading for every semantic type that bounds the value, as data validation
-		// takes. A backwards range is already reported against its own type, and has nothing to
-		// compare a default with.
+	/// <summary>
+	/// A numeric default has to lie inside the range of each semantic type that bounds it, the
+	/// reading data validation takes of a value.
+	/// </summary>
+	/// <remarks>
+	/// A numeric default on something that is not a number is already reported by
+	/// <see cref="ValidateNumberDefault"/>. A wrapping range is a period rather than a bound, and a
+	/// backwards range is already reported against its own type, so neither refuses a default.
+	/// </remarks>
+	private static void ValidateNumberDefaultAgainstSemanticRanges(Collection<SchemaValidationIssue> issues, NumberDefault number, BaseType type, IReadOnlyList<SchemaSemanticType> bounding, string path, ISchemaElement element)
+	{
+		if (!type.IsNumeric && !IsVector(type))
+		{
+			return;
+		}
+
+		string components = type is Vector ? $" (each component of the {type.TypeName})" : string.Empty;
 		foreach (SchemaSemanticType semantic in bounding)
 		{
-			if (semantic.Range is { Wrap: false, IsWellFormed: true } semanticRange && (number.Value < semanticRange.Minimum || number.Value > semanticRange.Maximum))
+			if (semantic.Range is { Wrap: false, IsWellFormed: true } range && (number.Value < range.Minimum || number.Value > range.Maximum))
 			{
-				Report(issues, path, element, $"The default {Number(number.Value)} is outside the range {semanticRange} of semantic type '{semantic.Name}'{components}.");
+				Report(issues, path, element, $"The default {Number(number.Value)} is outside the range {range} of semantic type '{semantic.Name}'{components}.");
 			}
 		}
 	}
