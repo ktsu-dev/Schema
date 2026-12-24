@@ -1714,8 +1714,38 @@ public partial class Schema
 					Element = codeGenerator,
 				});
 			}
+			ReportMemberNamedAfterItsRecord(issues, codeGenerator);
 			SchemaEnvironmentValidator.ReportReservedNames(issues, codeGenerator, GeneratedFileNames());
 			SchemaEnvironmentValidator.ReportUnwritableNamespace(issues, codeGenerator);
+		}
+	}
+
+	/// <summary>
+	/// Reports a member of a class bound to a C# generator's data source that is named after the record
+	/// type the generator writes for that class, since C# does not allow a member named after its
+	/// enclosing type (CS0542) (ktsu-dev/Schema#361).
+	/// </summary>
+	/// <param name="issues">Where to add the issue.</param>
+	/// <param name="codeGenerator">The configured generator.</param>
+	private void ReportMemberNamedAfterItsRecord(Collection<SchemaValidationIssue> issues, SchemaCodeGenerator codeGenerator)
+	{
+		if (codeGenerator.Language.ToString() != Generation.CSharpCodeGenerator.LanguageId
+			|| string.IsNullOrEmpty(codeGenerator.DataSource)
+			|| GetDataSource(codeGenerator.DataSource) is not { Class: SchemaClass boundClass })
+		{
+			return;
+		}
+
+		string recordName = Generation.CSharpCodeGenerator.RecordTypeName(boundClass.Name.ToString());
+		foreach (SchemaMember member in boundClass.Members.Where(m => m.Name.ToString() == recordName))
+		{
+			issues.Add(new()
+			{
+				Severity = SchemaValidationSeverity.Error,
+				Path = $"{PathSegment(boundClass.Name)}.{PathSegment(member.Name)}",
+				Message = $"Member '{member.Name}' has the name of the record type code generator '{codeGenerator.Name}' writes for class '{boundClass.Name}', and a C# member cannot be named after its enclosing type.",
+				Element = member,
+			});
 		}
 	}
 }
