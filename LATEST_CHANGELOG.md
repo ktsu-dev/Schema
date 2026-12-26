@@ -1,6 +1,6 @@
-## v1.40.4-pre.2 (prerelease)
+## v1.40.4 (patch)
 
-Changes since v1.40.4-pre.1:
+Changes since v1.40.3:
 
-- Bump the ktsu group with 20 updates (dependabot[bot])
+- Repoint a map's keyType when its enum is renamed [patch] (Claude)
 
