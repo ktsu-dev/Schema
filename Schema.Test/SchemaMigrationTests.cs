@@ -355,6 +355,73 @@ public class SchemaMigrationTests
 		Collection<SchemaValidationIssue> issues = SchemaDataValidator.ValidateData(currentPlayer, result.Json, "p");
 		Assert.IsFalse(issues.Any(issue => issue.Severity == SchemaValidationSeverity.Error), string.Join("; ", issues));
 	}
+	/// <summary>
+	/// A member added with a range that excludes its type's default, and no default of its own,
+	/// starts at the nearest value the range allows rather than at a zero the validator refuses.
+	/// </summary>
+	[TestMethod]
+	[DataRow("Int", 1.0, 99.0, null, "1")]
+	[DataRow("Int", -10.0, -2.0, null, "-2")]
+	[DataRow("Int", 0.5, 3.5, null, "1")]
+	[DataRow("Float", 2.5, 9.0, null, "2.5")]
+	[DataRow("Vector3", 2.0, 5.0, null, "[2,2,2]")]
+	[DataRow("Percent", 0.0, 1000.0, 10.0, "10")]
+	public void AnAddedMemberWithNoDefaultStartsInsideItsRange(string type, double minimum, double maximum, double? semanticMinimum, string expected)
+	{
+		Schema previous = new();
+		SchemaClass player = previous.AddClass("Player".As<ClassName>())!;
+		player.AddMember("Name".As<MemberName>())!.SetType(new SchemaTypes.String());
+
+		Schema current = Copy(previous);
+		if (semanticMinimum is double bound)
+		{
+			SchemaSemanticType percent = current.AddSemanticType("Percent".As<SemanticTypeName>())!;
+			percent.SetUnderlyingType(new SchemaTypes.Int());
+			percent.Range = new MemberRange { Minimum = bound, Maximum = 100 };
+		}
+
+		SchemaClass currentPlayer = current.GetClass("Player".As<ClassName>())!;
+		SchemaMember level = currentPlayer.AddMember("Level".As<MemberName>())!;
+		level.SetType(type switch
+		{
+			"Int" => new SchemaTypes.Int(),
+			"Float" => new SchemaTypes.Float(),
+			"Vector3" => new SchemaTypes.Vector3 { ElementType = new SchemaTypes.Int() },
+			_ => new SchemaTypes.Semantic { SemanticTypeName = type.As<SemanticTypeName>() },
+		});
+		level.Range = new MemberRange { Minimum = minimum, Maximum = maximum };
+
+		SchemaMigrationResult result = SchemaDataMigrator.Migrate(SchemaDiff.Compare(previous, current), player, """{ "Name": "Ada" }""", "p");
+
+		Assert.IsTrue(result.Succeeded, string.Join("; ", result.Issues));
+		Assert.AreEqual(expected, JsonNode.Parse(result.Json)!["Level"]!.ToJsonString(), result.Json);
+		Collection<SchemaValidationIssue> issues = SchemaDataValidator.ValidateData(currentPlayer, result.Json, "p");
+		Assert.IsFalse(issues.Any(issue => issue.Severity == SchemaValidationSeverity.Error), string.Join("; ", issues));
+	}
+
+	/// <summary>
+	/// An out-of-range value replaced with the default is never replaced with another out-of-range
+	/// value: with no declared default, the replacement is the nearest value the range allows.
+	/// </summary>
+	[TestMethod]
+	public void AnOutOfRangeValueIsNeverReplacedWithAnotherOne()
+	{
+		Schema previous = CreatePrevious();
+		Schema current = CreateCurrent(previous);
+		SchemaClass hero = current.GetClass("Hero".As<ClassName>())!;
+		hero.Members.First(m => m.Name == "Health").Range = new MemberRange { Minimum = 8, Maximum = 9 };
+
+		SchemaMigrationResult result = SchemaDataMigrator.Migrate(SchemaDiff.Compare(previous, current), previous.GetClass("Player".As<ClassName>())!, PlayerData, "players");
+		JsonArray players = JsonNode.Parse(result.Json)!.AsArray();
+
+		// Both take the default, which is the type default 0 moved to the nearest value the range
+		// allows. Before, both became 0, which the range refuses as well.
+		Assert.AreEqual(8, players[0]!["Health"]!.GetValue<int>(), "Ada's 10 is above the maximum.");
+		Assert.AreEqual(8, players[1]!["Health"]!.GetValue<int>(), "Bo's 7 is below the minimum.");
+		Collection<SchemaValidationIssue> issues = SchemaDataValidator.ValidateData(hero, result.Json, "players");
+		Assert.IsFalse(issues.Any(issue => issue.Severity == SchemaValidationSeverity.Error), string.Join("; ", issues));
+	}
+
 	private static Schema CreatePoint()
 	{
 		Schema schema = new();
