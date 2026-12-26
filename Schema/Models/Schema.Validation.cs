@@ -498,7 +498,7 @@ public partial class Schema
 
 		ValidateMemberUnit(issues, carrier, represented, path, element, kind);
 		ValidateMemberRange(issues, carrier, represented, path, element, kind);
-		ValidateMemberDefault(issues, carrier, represented, path, element, kind);
+		ValidateMemberDefault(issues, carrier, represented, BoundingSemanticTypes(carrier, type, represented), path, element, kind);
 		ValidateMemberInterpolation(issues, carrier, represented, path, element);
 		ValidateMemberNetwork(issues, carrier, represented, path, element);
 	}
@@ -627,9 +627,47 @@ public partial class Schema
 	}
 
 	/// <summary>
-	/// A default has to be of the member's own kind, and inside its range.
+	/// The semantic types whose ranges bound a value of the carrier, besides its own range.
 	/// </summary>
-	private static void ValidateMemberDefault(Collection<SchemaValidationIssue> issues, ISchemaMetadataCarrier carrier, BaseType type, string path, ISchemaElement element, string kind)
+	/// <remarks>
+	/// <para>
+	/// Data validation holds a value to the range of every semantic type on its chain, and a
+	/// vector's components to the chain of their semantic type, so a default has to be held to the
+	/// same ranges. Reading only the carrier's own range let a schema declare a default its own
+	/// data validator rejects, and migration then wrote the type default in its place without
+	/// saying so (ktsu-dev/Schema#378).
+	/// </para>
+	/// <para>
+	/// A semantic type's own range is the carrier's range and is checked as such, so for one the
+	/// chain starts at the type it refines. For a member it starts at the member's semantic type.
+	/// A chain that does not resolve, or that cycles, stops where <see cref="SchemaSemanticType.Refines"/>
+	/// stops, and is reported elsewhere.
+	/// </para>
+	/// </remarks>
+	private static List<SchemaSemanticType> BoundingSemanticTypes(ISchemaMetadataCarrier carrier, BaseType type, BaseType represented)
+	{
+		List<SchemaSemanticType> bounding = carrier is SchemaSemanticType self
+			? [.. self.Refines()]
+			: [.. ChainOf(type)];
+
+		if (represented is Vector vector)
+		{
+			bounding.AddRange(ChainOf(vector.ElementType));
+		}
+
+		return bounding;
+
+		static IEnumerable<SchemaSemanticType> ChainOf(BaseType type) =>
+			type is Semantic { Declaration: SchemaSemanticType declaration }
+				? [declaration, .. declaration.Refines()]
+				: [];
+	}
+
+	/// <summary>
+	/// A default has to be of the member's own kind, and inside its range and the ranges of the
+	/// semantic types that bound it.
+	/// </summary>
+	private static void ValidateMemberDefault(Collection<SchemaValidationIssue> issues, ISchemaMetadataCarrier carrier, BaseType type, IReadOnlyList<SchemaSemanticType> bounding, string path, ISchemaElement element, string kind)
 	{
 		switch (carrier.DefaultValue)
 		{
@@ -638,6 +676,7 @@ public partial class Schema
 
 			case NumberDefault number:
 				ValidateNumberDefault(issues, carrier, number, type, path, element, kind);
+				ValidateNumberDefaultAgainstSemanticRanges(issues, number, type, bounding, path, element);
 				return;
 
 			case BooleanDefault:
@@ -716,6 +755,32 @@ public partial class Schema
 		if (carrier.Range is { Wrap: false } range && (number.Value < range.Minimum || number.Value > range.Maximum))
 		{
 			Report(issues, path, element, $"The default {Number(number.Value)} is outside the member's own range {range}.");
+		}
+	}
+
+	/// <summary>
+	/// A numeric default has to lie inside the range of each semantic type that bounds it, the
+	/// reading data validation takes of a value.
+	/// </summary>
+	/// <remarks>
+	/// A numeric default on something that is not a number is already reported by
+	/// <see cref="ValidateNumberDefault"/>. A wrapping range is a period rather than a bound, and a
+	/// backwards range is already reported against its own type, so neither refuses a default.
+	/// </remarks>
+	private static void ValidateNumberDefaultAgainstSemanticRanges(Collection<SchemaValidationIssue> issues, NumberDefault number, BaseType type, IReadOnlyList<SchemaSemanticType> bounding, string path, ISchemaElement element)
+	{
+		if (!type.IsNumeric && !IsVector(type))
+		{
+			return;
+		}
+
+		string components = type is Vector ? $" (each component of the {type.TypeName})" : string.Empty;
+		foreach (SchemaSemanticType semantic in bounding)
+		{
+			if (semantic.Range is { Wrap: false, IsWellFormed: true } range && (number.Value < range.Minimum || number.Value > range.Maximum))
+			{
+				Report(issues, path, element, $"The default {Number(number.Value)} is outside the range {range} of semantic type '{semantic.Name}'{components}.");
+			}
 		}
 	}
 
