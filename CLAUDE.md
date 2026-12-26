@@ -557,6 +557,12 @@ and every accessor goes through `SchemaDataValues`. Records are views over the f
 issues must equal the validator's for every payload, so a second, divergent notion of "valid"
 cannot grow in the runtime.
 
+A record's accessors reach `Json` and `MarkEdited` through `base.`, and a schema member that shares a
+name with something the record inherits (`Json`, `MarkEdited`, or `object`'s public methods) is
+declared `new`. That way a member named `Json` reads its own field instead of breaking the build. A
+member named `<Class>Record` can't be generated (CS0542), so validation reports it as an error for a
+class bound to a C# generator's data source (#361).
+
 ### Key Files
 
 - `Schema/Contracts/` - The `ISchema` abstraction seam implemented by the models

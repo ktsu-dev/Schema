@@ -38,6 +38,14 @@ internal static class GeneratedSourceCompiler
 		return Assembly.Load(stream.ToArray());
 	}
 
+	/// <summary>
+	/// Compiles <paramref name="files"/> without emitting them, and returns every diagnostic, warnings included.
+	/// </summary>
+	/// <param name="files">The generated files, keyed by file name.</param>
+	/// <returns>The compiler's diagnostics.</returns>
+	internal static IReadOnlyList<Diagnostic> Diagnose(IReadOnlyDictionary<string, string> files) =>
+		CreateCompilation(files).GetDiagnostics();
+
 	private static CSharpCompilation CreateCompilation(IReadOnlyDictionary<string, string> files) =>
 		CSharpCompilation.Create(
 			$"Generated_{Guid.NewGuid():N}",
