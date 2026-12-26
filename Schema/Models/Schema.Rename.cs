@@ -334,11 +334,20 @@ public partial class Schema
 			.SelectMany(ExpandType);
 
 	/// <summary>
-	/// Yields a type and every type nested inside it, through arrays, vectors and wrappers.
+	/// Yields a type and every type nested inside it, through arrays (their element type and, for a
+	/// map keyed by a primitive or an enum, their key type), vectors and wrappers.
 	/// </summary>
 	private static IEnumerable<BaseType> ExpandType(BaseType type)
 	{
 		yield return type;
+
+		if (type is Array { KeyType: { } keyType })
+		{
+			foreach (BaseType inner in ExpandType(keyType))
+			{
+				yield return inner;
+			}
+		}
 
 		BaseType? nested = type switch
 		{
