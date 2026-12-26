@@ -2,6 +2,7 @@
 
 namespace ktsu.Schema.Tests;
 
+using ktsu.Schema.Generation;
 using ktsu.Schema.Models;
 using ktsu.Schema.Models.Metadata;
 using ktsu.Schema.Models.Names;
@@ -193,6 +194,36 @@ public class SchemaRenameTests
 		Assert.IsFalse(schema.TryRenameCodeGenerator(generator, "Cpp".As<CodeGeneratorName>()));
 		Assert.IsTrue(schema.TryRenameCodeGenerator(generator, "CSharpGen".As<CodeGeneratorName>()));
 		Assert.AreEqual("CSharpGen", generator.Name.ToString());
+	}
+
+	[TestMethod]
+	public void TestRenameEnumRepointsMapKeyType()
+	{
+		Schema schema = new();
+		SchemaEnum slot = schema.AddEnum("Slot".As<EnumName>())!;
+		slot.TryAddValue("Head".As<EnumValueName>());
+
+		SchemaClass inventory = schema.AddClass("Inv".As<ClassName>())!;
+		inventory.AddMember("Items".As<MemberName>())!.SetType(new SchemaTypes.Array()
+		{
+			ElementType = new SchemaTypes.String(),
+			Container = SchemaTypes.Array.MapContainer.As<ContainerName>(),
+			KeyType = new SchemaTypes.Enum() { EnumName = "Slot".As<EnumName>() },
+		});
+		Assert.AreEqual(0, schema.Validate().Count, string.Join("; ", schema.Validate()));
+
+		Assert.IsTrue(schema.TryRenameEnum(slot, "Slot2".As<EnumName>()));
+
+		SchemaTypes.Array items = (SchemaTypes.Array)inventory.GetMember("Items".As<MemberName>())!.Type;
+		Assert.AreEqual("Slot2", ((SchemaTypes.Enum)items.KeyType!).EnumName.ToString());
+		Assert.AreEqual(0, schema.Validate().Count, string.Join("; ", schema.Validate()));
+
+		// And the generated dictionary is keyed by the enum under its new name.
+		SchemaGenerationResult result =
+			SchemaGenerator.Generate(schema, CodeGenerationTests.ConfigureGenerator(schema));
+		Assert.IsTrue(result.IsSuccess, result.Message);
+		Assert.IsTrue(result.Files["Inv.g.cs"].Contains("Dictionary<Slot2, string> Items", StringComparison.Ordinal),
+			result.Files["Inv.g.cs"]);
 	}
 
 	[TestMethod]
