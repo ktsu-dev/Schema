@@ -197,6 +197,28 @@ public class SchemaRenameTests
 	}
 
 	[TestMethod]
+	public void TestRenameDataSourceRepointsCodeGenerators()
+	{
+		Schema schema = CreateReferencingSchema();
+		DataSource dataSource = schema.GetDataSource("Items".As<DataSourceName>())!;
+		SchemaCodeGenerator generator = schema.AddCodeGenerator("CSharp".As<CodeGeneratorName>())!;
+		generator.Language = LanguageName.CSharp;
+		generator.DataSource = "Items".As<DataSourceName>();
+		generator.Namespace = "Game.Data".As<CodeNamespace>();
+		generator.OutputPath = "Generated".As<RelativeDirectoryPath>();
+		Assert.AreEqual(0, schema.Validate().Count, string.Join("; ", schema.Validate()));
+
+		Assert.IsTrue(schema.TryRenameDataSource(dataSource, "Catalogue".As<DataSourceName>()));
+
+		Assert.AreEqual("Catalogue", generator.DataSource.ToString());
+		Assert.AreEqual(0, schema.Validate().Count, string.Join("; ", schema.Validate()));
+
+		// The editor undoes a rename by renaming back, which must bring the generator with it.
+		Assert.IsTrue(schema.TryRenameDataSource(dataSource, "Items".As<DataSourceName>()));
+		Assert.AreEqual("Items", generator.DataSource.ToString());
+	}
+
+	[TestMethod]
 	public void TestRenameEnumRepointsMapKeyType()
 	{
 		Schema schema = new();

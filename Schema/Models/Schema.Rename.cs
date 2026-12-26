@@ -12,7 +12,8 @@ using ktsu.Schema.Models.Types;
 /// <remarks>
 /// Renaming is the schema's responsibility rather than the individual element's because a name
 /// is referenced from elsewhere in the schema: an <see cref="Object"/> names a class, an
-/// <see cref="Types.Enum"/> names an enum, a <see cref="DataSource"/> names a class, an
+/// <see cref="Types.Enum"/> names an enum, a <see cref="DataSource"/> names a class, a
+/// <see cref="SchemaCodeGenerator"/> names a data source, an
 /// <see cref="Array"/> names a key member, a <see cref="Semantic"/> names a semantic type, an
 /// <see cref="Interface"/> names an interface, and <see cref="ErrorType"/> names the error enum. A
 /// type reference can stand in a member, a function's return type or one of its parameters, and
@@ -180,9 +181,13 @@ public partial class Schema
 	}
 
 	/// <summary>
-	/// Renames a data source. Nothing in the schema references a data source by name, so there is
-	/// nothing to cascade.
+	/// Renames a data source and repoints every code generator that emits an editor for it.
 	/// </summary>
+	/// <remarks>
+	/// <see cref="SchemaCodeGenerator.DataSource"/> names a data source by text, so a rename that
+	/// left it behind would leave the generator naming nothing, which validation reports and which
+	/// stops the data source's editor being generated.
+	/// </remarks>
 	/// <param name="dataSource">The data source to rename.</param>
 	/// <param name="newName">The new name.</param>
 	/// <returns>True if the data source was renamed; false if the name is empty or collides.</returns>
@@ -197,7 +202,14 @@ public partial class Schema
 			return false;
 		}
 
+		DataSourceName oldName = dataSource.Name;
 		dataSource.Rename(newName);
+
+		foreach (SchemaCodeGenerator codeGenerator in CodeGeneratorsInternal.Where(g => g.DataSource == oldName))
+		{
+			codeGenerator.DataSource = newName;
+		}
+
 		return true;
 	}
 
