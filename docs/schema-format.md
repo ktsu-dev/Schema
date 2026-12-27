@@ -174,6 +174,11 @@ vector is bounded component by component. A member's own range and the range of 
 holds (and of every semantic type that one refines) all apply, so neither takes precedence: a value
 has to sit inside each of them, and each one it misses is reported against its owner.
 
+A member's default is held to the same ranges, so schema validation refuses a default the data
+validator would refuse: one outside the range of the member's semantic type, of any type that one
+refines, or of a vector component's semantic type. A semantic type's own default is likewise held
+to the ranges of the types it refines.
+
 ### Default
 
 Polymorphic, discriminated by `DefaultKind`, matching the `TypeName` discriminator on types:
