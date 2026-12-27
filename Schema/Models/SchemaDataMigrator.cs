@@ -409,8 +409,15 @@ public static class SchemaDataMigrator
 
 		/// <summary>
 		/// The value a member starts at: its declared default when that is one of its type, and
-		/// otherwise the type's own.
+		/// otherwise the type's own, moved to the nearest value its ranges allow.
 		/// </summary>
+		/// <remarks>
+		/// A range with no default is a valid schema, and the type default of a number is 0, which
+		/// the range need not include. Writing it anyway broke the promise that migrated data
+		/// reporting no error validates clean, and let an out-of-range value be replaced with
+		/// another (ktsu-dev/Schema#366). Clamping to the nearest bound keeps that promise without
+		/// stranding the data.
+		/// </remarks>
 		private static JsonNode? DefaultFor(BaseType type, SchemaMember? member, HashSet<string> building)
 		{
 			if (member?.DefaultValue is MemberDefault declared && Declared(type, declared) is JsonNode node && Conforms(type, member, node))
@@ -418,7 +425,67 @@ public static class SchemaDataMigrator
 				return node;
 			}
 
-			return TypeDefault(type, building);
+			JsonNode? fallback = TypeDefault(type, building);
+			return Conforms(type, member, fallback) || ClampedDefault(type, member) is not JsonNode clamped
+				? fallback
+				: clamped;
+		}
+
+		/// <summary>
+		/// The number nearest zero that every range bounding <paramref name="type"/> allows, written
+		/// once or into every component. Null when the type is not numeric, or no number satisfies
+		/// every range.
+		/// </summary>
+		/// <remarks>
+		/// The ranges are the ones the validator applies: the member's own, those on the semantic
+		/// type's refinement chain, and those on the chain of a vector's component type. A wrapping
+		/// range is a period rather than a bound, so it allows any number and is left out.
+		/// </remarks>
+		private static JsonNode? ClampedDefault(BaseType type, SchemaMember? member)
+		{
+			BaseType represented = SchemaDiff.Represented(type);
+			BaseType scalar = represented is Vector vector ? SchemaDiff.Represented(vector.ElementType) : represented;
+			if (scalar is not (Int or Long or Float or Double or Quantity))
+			{
+				return null;
+			}
+
+			List<MemberRange?> ranges = [member?.Range, .. RangesOf(type)];
+			if (represented is Vector { ElementType: BaseType element })
+			{
+				ranges.AddRange(RangesOf(element));
+			}
+
+			double minimum = double.NegativeInfinity;
+			double maximum = double.PositiveInfinity;
+			foreach (MemberRange range in ranges.OfType<MemberRange>().Where(range => !range.Wrap && range.IsWellFormed))
+			{
+				minimum = Math.Max(minimum, range.Minimum);
+				maximum = Math.Min(maximum, range.Maximum);
+			}
+
+			if (IsIntegral(scalar))
+			{
+				minimum = Math.Ceiling(minimum);
+				maximum = Math.Floor(maximum);
+			}
+
+			if (minimum > maximum)
+			{
+				return null;
+			}
+
+			double value = Math.Clamp(0, minimum, maximum);
+			JsonNode? clamped = Components(represented) is int count
+				? new JsonArray([.. Enumerable.Repeat(0, count).Select(_ => (JsonNode)Number(scalar, value))])
+				: Number(scalar, value);
+
+			return Conforms(type, member, clamped) ? clamped : null;
+
+			static IEnumerable<MemberRange?> RangesOf(BaseType type) =>
+				type is Semantic { Declaration: SchemaSemanticType declaration }
+					? ((IEnumerable<SchemaSemanticType>)[declaration, .. declaration.Refines()]).Select(link => link.Range)
+					: [];
 		}
 
 		private static JsonNode? Declared(BaseType type, MemberDefault declared)

@@ -546,6 +546,12 @@ value given up is a warning with its path. **Acceptance is the validator's, not 
 migrator never decides what a type accepts, so migrated data that reports no error validates clean by
 construction, which `SchemaMigrationTests` checks against the validator itself.
 
+The default is the member's declared default when the validator accepts it, and otherwise its type's
+default. A number's type default is 0, which a range need not include, so when the validator refuses
+it the migrator moves it to the nearest value every bounding range allows: the member's own, its
+semantic type's chain, and a vector component's chain. Without that, a ranged member with no default
+was written as 0 and the migration still reported success.
+
 ### Generated data editors
 
 A `SchemaCodeGenerator` may name a `DataSource`; the C# generator then emits `<Class>Record` and
