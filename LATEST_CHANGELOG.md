@@ -1,6 +1,6 @@
-## v1.40.7-pre.1 (prerelease)
+## v1.40.7 (patch)
 
 Changes since v1.40.6:
 
-- Bump Polyfill from 12.0.0 to 12.2.0 (dependabot[bot])
+- [patch] Let a bound class have a member named Json, and reject one named \<Class\>Record (Claude)
 
