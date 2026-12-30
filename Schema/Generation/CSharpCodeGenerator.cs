@@ -120,7 +120,23 @@ public sealed class CSharpCodeGenerator : ISchemaCodeGenerator
 		return files;
 	}
 
-	private static string RecordTypeName(SchemaClass schemaClass) => CSharpKeywords.Identifier($"{schemaClass.Name}Record");
+	/// <summary>
+	/// The public members a generated record inherits from <see cref="Runtime.SchemaDataRecord"/> and
+	/// <see cref="object"/>. A schema member with one of these names hides it, so it is declared
+	/// <see langword="new"/>, and the accessors reach the record's own <c>Json</c> and <c>MarkEdited</c>
+	/// through <see langword="base"/> so the hiding member cannot stand in for them (ktsu-dev/Schema#361).
+	/// </summary>
+	private static readonly HashSet<string> RecordBaseMemberNames =
+		new(StringComparer.Ordinal) { "Json", "MarkEdited", "Equals", "GetHashCode", "GetType", "ToString" };
+
+	/// <summary>
+	/// Gets the name of the record type the C# generator writes for a class bound to a data source.
+	/// </summary>
+	/// <param name="className">The bound class's name.</param>
+	/// <returns>The record type's name, before keyword escaping.</returns>
+	internal static string RecordTypeName(string className) => $"{className}Record";
+
+	private static string RecordTypeName(SchemaClass schemaClass) => CSharpKeywords.Identifier(RecordTypeName(schemaClass.Name.ToString()));
 
 	private static string EditorTypeName(DataSource dataSource) => CSharpKeywords.Identifier($"{dataSource.Name}Editor");
 
@@ -163,15 +179,16 @@ public sealed class CSharpCodeGenerator : ISchemaCodeGenerator
 				string typeArguments = typeArgument is null ? string.Empty : $"<{typeArgument}>";
 				string key = Quote(member.Name);
 				WriteDocComment(code, member.Description);
-				code.WriteLine($"public {type} {CSharpKeywords.Identifier(member.Name)}");
+				string hides = RecordBaseMemberNames.Contains(member.Name) ? "new " : string.Empty;
+				code.WriteLine($"public {hides}{type} {CSharpKeywords.Identifier(member.Name)}");
 				using (new Scope(code))
 				{
-					code.WriteLine($"get => global::ktsu.Schema.Runtime.SchemaDataValues.Get{accessor}{typeArguments}(Json, {key});");
+					code.WriteLine($"get => global::ktsu.Schema.Runtime.SchemaDataValues.Get{accessor}{typeArguments}(base.Json, {key});");
 					code.WriteLine("set");
 					using (new Scope(code))
 					{
-						code.WriteLine($"global::ktsu.Schema.Runtime.SchemaDataValues.Set{accessor}{typeArguments}(Json, {key}, value);");
-						code.WriteLine("MarkEdited();");
+						code.WriteLine($"global::ktsu.Schema.Runtime.SchemaDataValues.Set{accessor}{typeArguments}(base.Json, {key}, value);");
+						code.WriteLine("base.MarkEdited();");
 					}
 				}
 			}

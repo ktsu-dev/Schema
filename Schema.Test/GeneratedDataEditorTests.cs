@@ -164,6 +164,66 @@ public class GeneratedDataEditorTests
 		Assert.AreEqual(assembly.GetType("Generated.Status"), record.GetProperty("Status")!.PropertyType);
 	}
 
+	// ---- member names that meet the record's own (ktsu-dev/Schema#361) --------
+
+	[TestMethod]
+	public void TestMembersNamedAfterTheRecordBaseMembersCompileAndReadTheirOwnFields()
+	{
+		Schema schema = CreateSchema(out SchemaCodeGenerator generator);
+		SchemaClass item = schema.GetClass("Item".As<ClassName>())!;
+		item.AddMember("Json".As<MemberName>())!.SetType(new SchemaTypes.String());
+		item.AddMember("MarkEdited".As<MemberName>())!.SetType(new SchemaTypes.String());
+
+		Assert.IsFalse(schema.Validate().Any(i => i.Severity == SchemaValidationSeverity.Error), "the names are legal members");
+
+		IReadOnlyDictionary<string, string> files = new CSharpCodeGenerator().Generate(schema, generator);
+		string[] hidingWarnings = [.. GeneratedSourceCompiler.Diagnose(files)
+			.Where(d => d.Id is "CS0108" or "CS0109")
+			.Select(d => d.ToString())];
+		Assert.IsEmpty(hidingWarnings, string.Join(Environment.NewLine, hidingWarnings));
+
+		Assembly assembly = GeneratedSourceCompiler.Compile(files);
+		Type recordType = assembly.GetType("Generated.ItemRecord", throwOnError: true)!;
+		JsonObject json = JsonNode.Parse("""{ "Id": "sword", "Json": "raw", "MarkEdited": "yes" }""")!.AsObject();
+		int edits = 0;
+		object record = Activator.CreateInstance(recordType, json, (Action)(() => edits++))!;
+
+		const BindingFlags Declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+		PropertyInfo jsonMember = recordType.GetProperty("Json", Declared)!;
+		PropertyInfo markEditedMember = recordType.GetProperty("MarkEdited", Declared)!;
+		Assert.AreEqual("raw", jsonMember.GetValue(record));
+		Assert.AreEqual("yes", markEditedMember.GetValue(record));
+
+		jsonMember.SetValue(record, "changed");
+		Assert.AreEqual("changed", json["Json"]!.GetValue<string>());
+		Assert.AreEqual(1, edits);
+		Assert.AreSame(json, ((SchemaDataRecord)record).Json);
+	}
+
+	[TestMethod]
+	public void TestAMemberNamedAfterItsRecordTypeIsAnErrorWhenItsClassIsBound()
+	{
+		Schema schema = CreateSchema(out _);
+		SchemaClass item = schema.GetClass("Item".As<ClassName>())!;
+		item.AddMember("ItemRecord".As<MemberName>())!.SetType(new SchemaTypes.String());
+
+		SchemaValidationIssue issue = schema.Validate().Single(i => i.Message.Contains("ItemRecord", StringComparison.Ordinal));
+		Assert.AreEqual(SchemaValidationSeverity.Error, issue.Severity);
+		Assert.AreEqual("Item.ItemRecord", issue.Path);
+		StringAssert.Contains(issue.Message, "CSharp");
+	}
+
+	[TestMethod]
+	public void TestAMemberNamedAfterItsRecordTypeIsFineWhenItsClassIsNotBound()
+	{
+		Schema schema = CreateSchema(out SchemaCodeGenerator generator);
+		generator.DataSource = new();
+		SchemaClass item = schema.GetClass("Item".As<ClassName>())!;
+		item.AddMember("ItemRecord".As<MemberName>())!.SetType(new SchemaTypes.String());
+
+		Assert.IsFalse(schema.Validate().Any(i => i.Message.Contains("ItemRecord", StringComparison.Ordinal)));
+	}
+
 	// ---- accepts exactly what the validator accepts ---------------------------
 
 	private static readonly string[] Payloads =
